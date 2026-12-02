@@ -1,0 +1,56 @@
+[
+  {
+    "id": "mens-health",
+    "title": "Men's Health",
+    "description": "Evidence-based interventions covering endocrine support, botanicals, resistance training, cardiovascular modulators, and systemic inflammation.",
+    "queries": [
+      {
+        "q": "(\"Vitamin D\" OR \"Zinc\") AND \"testosterone\" AND \"male\"",
+        "note": "Endocrine and hormonal support interventions targeting male micronutrient deficiencies"
+      },
+      {
+        "q": "(\"Ashwagandha\" OR \"Fenugreek\") AND \"testosterone\"",
+        "note": "Botanical and herbal therapies evaluated for male hormonal and sexual health"
+      },
+      {
+        "q": "\"Creatine monohydrate\" AND \"resistance training\" AND \"muscle mass\"",
+        "note": "Ergogenic aids and physical activity optimization; sarcopenia and hypertrophy"
+      },
+      {
+        "q": "\"L-arginine\" AND \"erectile dysfunction\"",
+        "note": "Cardiovascular and dietary modulators for vascular support and sexual function"
+      },
+      {
+        "q": "\"Omega-3 fatty acids\" AND \"inflammation\" AND \"cardiovascular\"",
+        "note": "Anti-inflammatory dietary interventions for systemic inflammation and vascular health"
+      }
+    ]
+  },
+  {
+    "id": "longevity",
+    "title": "Longevity",
+    "description": "Key longevity science literature across caloric restriction, Mediterranean diet, exercise, psychosocial factors, and sleep/circadian biology.",
+    "queries": [
+      {
+        "q": "(\"Caloric restriction\" OR \"intermittent fasting\") AND (\"longevity\" OR \"healthspan\")",
+        "note": "Dietary timing and energy restriction; metabolic pathways and cellular senescence in aging"
+      },
+      {
+        "q": "\"Mediterranean diet\" AND (\"longevity\" OR \"mortality\") AND \"healthy aging\"",
+        "note": "Evidence-based nutritional patterns linked to reduced all-cause mortality and cardiovascular protection"
+      },
+      {
+        "q": "(\"Physical activity\" OR \"exercise\") AND \"all-cause mortality\" AND \"aging\"",
+        "note": "Aerobic and resistance training, lifespan, sarcopenia prevention, morbidity reduction"
+      },
+      {
+        "q": "(\"Social isolation\" OR \"loneliness\") AND \"mortality\" AND \"public health\"",
+        "note": "Psychosocial determinants: community integration and social support linked to survival"
+      },
+      {
+        "q": "(\"Sleep quality\" OR \"circadian rhythm\") AND \"aging\" AND \"healthspan\"",
+        "note": "Restorative, neuroprotective and chronobiological factors in age-related decline"
+      }
+    ]
+  }
+]

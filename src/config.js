@@ -166,8 +166,10 @@ export const config = {
             label: 'Supports vs. Refutes'
         }
     ],
-    MAX_DIVERGENCE_PAIRS: 100,
+    MAX_DIVERGENCE_PAIRS: 10,
     DIVERGENCE_PAGE_SIZE: 5,
+    DIVERGENCE_MIN_N: 1,
+    DIVERGENCE_MAX_N: 5,
 
     // App Version & Build Information
     APP_VERSION: appVersion,

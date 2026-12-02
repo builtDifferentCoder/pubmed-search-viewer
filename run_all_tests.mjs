@@ -12,6 +12,7 @@ const TEST_URL = `http://localhost:${PORT}/`;
 
 const TEST_FILES = [
     'test_boolean_builder.js',
+    'test_boolean_validation.js',
     'test_divergence_logic.js',
     'test_app.js',
     'test_suite.js',
@@ -24,7 +25,8 @@ const TEST_FILES = [
     'test_v03_suite.js',
     'test_help.js',
     'test_mobile_layout.js',
-    'test_graph_touch.js'
+    'test_graph_touch.js',
+    'test_divergence_primers_mobile.js'
 ];
 
 function checkServerReady(url, timeoutMs = 1000) {

@@ -45,6 +45,10 @@ db.version(4).stores({
     graphLayouts: 'id, queryId, cap, minWeight'
 });
 
+db.version(5).stores({
+    savedQueries: '++id, topicId, q, title, createdAt'
+});
+
 if (typeof window !== 'undefined') {
     window.db = db;
     window.Dexie = Dexie;

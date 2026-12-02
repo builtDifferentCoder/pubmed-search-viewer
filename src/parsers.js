@@ -214,6 +214,168 @@ export function determineConclusionType(conclusionText, hasConclusion) {
     return 'Null-Inconclusive';
 }
 
+export function validateBooleanQuery(query) {
+    const errors = [];
+    if (query === null || query === undefined || typeof query !== 'string' || !query.trim()) {
+        return { valid: false, errors: ['Query cannot be empty.'] };
+    }
+
+    const str = query.trim();
+
+    let inQuotes = false;
+    let quoteStartIdx = -1;
+    let openParenCount = 0;
+    const parenStack = [];
+
+    for (let i = 0; i < str.length; i++) {
+        const ch = str[i];
+        if (ch === '"') {
+            if (!inQuotes) {
+                inQuotes = true;
+                quoteStartIdx = i;
+            } else {
+                if (i === quoteStartIdx + 1) {
+                    errors.push('Empty quotation marks ("") are not allowed.');
+                }
+                inQuotes = false;
+                quoteStartIdx = -1;
+            }
+            continue;
+        }
+        if (inQuotes) continue;
+
+        if (ch === '(') {
+            openParenCount++;
+            parenStack.push(i);
+        } else if (ch === ')') {
+            if (openParenCount === 0) {
+                errors.push(`Unexpected closing parenthesis ")" at position ${i + 1}: missing opening "(".`);
+            } else {
+                const startIdx = parenStack.pop();
+                openParenCount--;
+                const inner = str.slice(startIdx + 1, i).trim();
+                if (!inner) {
+                    errors.push('Empty parentheses group "()" is not allowed.');
+                }
+            }
+        }
+    }
+
+    if (inQuotes) {
+        errors.push(`Unclosed quotation mark (") starting at position ${quoteStartIdx + 1}.`);
+    }
+    if (openParenCount > 0) {
+        errors.push(`Unbalanced parentheses: ${openParenCount} unclosed opening "(" without matching ")".`);
+    }
+
+    const tokens = [];
+    let idx = 0;
+    while (idx < str.length) {
+        const c = str[idx];
+        if (/\s/.test(c)) {
+            idx++;
+            continue;
+        }
+        if (c === '(') {
+            tokens.push({ type: 'PAREN_OPEN', value: '(' });
+            idx++;
+            continue;
+        }
+        if (c === ')') {
+            tokens.push({ type: 'PAREN_CLOSE', value: ')' });
+            idx++;
+            continue;
+        }
+        if (c === '"') {
+            let end = idx + 1;
+            while (end < str.length && str[end] !== '"') end++;
+            const val = end < str.length ? str.slice(idx, end + 1) : str.slice(idx);
+            tokens.push({ type: 'QUOTED', value: val });
+            idx = end + 1;
+            continue;
+        }
+        let end = idx;
+        while (end < str.length && !/[\s()"]/.test(str[end])) end++;
+        const word = str.slice(idx, end);
+        tokens.push({ type: 'WORD', value: word });
+        idx = end;
+    }
+
+    const isUpperOp = (tok) => tok.type === 'WORD' && (tok.value === 'AND' || tok.value === 'OR' || tok.value === 'NOT');
+    const isAnyOpCaseInsensitive = (tok) => tok.type === 'WORD' && /^(and|or|not)$/i.test(tok.value);
+
+    for (let t = 0; t < tokens.length; t++) {
+        const tok = tokens[t];
+        const prev = t > 0 ? tokens[t - 1] : null;
+        const next = t < tokens.length - 1 ? tokens[t + 1] : null;
+
+        if (tok.type === 'WORD' && isAnyOpCaseInsensitive(tok) && !isUpperOp(tok)) {
+            errors.push(`Boolean operator "${tok.value}" must be UPPERCASE (${tok.value.toUpperCase()}).`);
+        }
+
+        if (isAnyOpCaseInsensitive(tok)) {
+            const upperVal = tok.value.toUpperCase();
+            if (!prev || prev.type === 'PAREN_OPEN') {
+                errors.push(`Operator "${upperVal}" requires a term before it.`);
+            }
+            if (!next || next.type === 'PAREN_CLOSE') {
+                errors.push(`Operator "${upperVal}" is missing a term after it.`);
+            }
+            if (prev && isAnyOpCaseInsensitive(prev)) {
+                errors.push(`Consecutive operators "${prev.value.toUpperCase()} ${upperVal}" are invalid.`);
+            }
+        }
+    }
+
+    const uniqueErrors = Array.from(new Set(errors));
+    return {
+        valid: uniqueErrors.length === 0,
+        errors: uniqueErrors
+    };
+}
+
+export function highlightBooleanSyntax(query) {
+    if (!query) return '';
+    const str = String(query);
+    let html = '';
+    let i = 0;
+
+    while (i < str.length) {
+        const ch = str[i];
+        if (ch === '"') {
+            let end = i + 1;
+            while (end < str.length && str[end] !== '"') end++;
+            if (end < str.length) end++;
+            const quoted = str.slice(i, end);
+            html += `<span class="text-emerald-700 bg-emerald-50/70 px-0.5 rounded font-medium">${esc(quoted)}</span>`;
+            i = end;
+        } else if (ch === '(' || ch === ')') {
+            html += `<span class="text-cyan-700 font-extrabold">${esc(ch)}</span>`;
+            i++;
+        } else if (/\s/.test(ch)) {
+            let end = i + 1;
+            while (end < str.length && /\s/.test(str[end])) end++;
+            html += esc(str.slice(i, end));
+            i = end;
+        } else {
+            let end = i;
+            while (end < str.length && !/[\s()"]/.test(str[end])) end++;
+            const word = str.slice(i, end);
+            if (word === 'AND') {
+                html += `<span class="inline-block whitespace-nowrap text-blue-700 bg-blue-50 px-1 rounded font-bold">AND</span>`;
+            } else if (word === 'OR') {
+                html += `<span class="inline-block whitespace-nowrap text-purple-700 bg-purple-50 px-1 rounded font-bold">OR</span>`;
+            } else if (word === 'NOT') {
+                html += `<span class="inline-block whitespace-nowrap text-rose-700 bg-rose-50 px-1 rounded font-bold">NOT</span>`;
+            } else {
+                html += esc(word);
+            }
+            i = end;
+        }
+    }
+    return html;
+}
+
 if (typeof window !== 'undefined') {
     window.esc = esc;
     window.extractPubYear = extractPubYear;
@@ -223,4 +385,6 @@ if (typeof window !== 'undefined') {
     window.determineSampleSizeBucket = determineSampleSizeBucket;
     window.extractConclusion = extractConclusion;
     window.determineConclusionType = determineConclusionType;
+    window.validateBooleanQuery = validateBooleanQuery;
+    window.highlightBooleanSyntax = highlightBooleanSyntax;
 }

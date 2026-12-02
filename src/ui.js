@@ -78,7 +78,12 @@ export function switchTab(tabId) {
     currentActiveTab = tabId;
 
     if (tabsNavBar) tabsNavBar.classList.remove('hidden');
-    if (primerDetailPage) primerDetailPage.classList.add('hidden');
+    if (primerDetailPage) {
+        primerDetailPage.classList.add('hidden');
+        primerDetailPage.innerHTML = '';
+    }
+    const backComparisonBtn = document.getElementById('graph-back-to-comparison-btn');
+    if (backComparisonBtn) backComparisonBtn.classList.add('hidden');
 
     Object.entries(TABS).forEach(([id, cfg]) => {
         const isActive = id === tabId;
@@ -288,41 +293,63 @@ export function initMobileBottomSheetHandlers() {
     });
 }
 
-// Mobile Pull-to-Refresh
+// Mobile Pull-to-Refresh (Results list + Primer Detail bypass cache)
 export function initPullToRefresh() {
-    const ptrIndicator = document.getElementById('pull-to-refresh-indicator');
-    const ptrIcon = document.getElementById('ptr-icon');
-    const ptrText = document.getElementById('ptr-text');
-    if (!ptrIndicator || !ptrIcon || !ptrText) return;
-
     let startY = 0;
     let currentY = 0;
     let isPulling = false;
+    let activeTargetMode = null; // 'results' | 'primer'
     const threshold = config.PULL_TO_REFRESH_THRESHOLD_PX || 70;
 
+    function getActivePtrElements() {
+        const primerDetailPage = document.getElementById('primer-detail-page');
+        if (primerDetailPage && !primerDetailPage.classList.contains('hidden')) {
+            return {
+                mode: 'primer',
+                indicator: document.getElementById('primer-ptr-indicator'),
+                icon: document.getElementById('primer-ptr-icon'),
+                text: document.getElementById('primer-ptr-text')
+            };
+        }
+        if (currentActiveTab === 'results') {
+            return {
+                mode: 'results',
+                indicator: document.getElementById('pull-to-refresh-indicator'),
+                icon: document.getElementById('ptr-icon'),
+                text: document.getElementById('ptr-text')
+            };
+        }
+        return null;
+    }
+
     window.addEventListener('touchstart', (e) => {
-        if (window.scrollY <= 0 && currentActiveTab === 'results') {
+        const ctx = getActivePtrElements();
+        if (window.scrollY <= 0 && ctx && ctx.indicator) {
             startY = e.touches[0].clientY;
             isPulling = true;
+            activeTargetMode = ctx.mode;
         } else {
             isPulling = false;
+            activeTargetMode = null;
         }
     }, { passive: true });
 
     window.addEventListener('touchmove', (e) => {
         if (!isPulling) return;
+        const ctx = getActivePtrElements();
+        if (!ctx || !ctx.indicator) return;
         currentY = e.touches[0].clientY;
         const diff = currentY - startY;
         if (diff > 10 && window.scrollY <= 0) {
-            ptrIndicator.classList.remove('hidden');
+            ctx.indicator.classList.remove('hidden');
             const pullDist = Math.min(diff * 0.5, 90);
-            ptrIndicator.style.transform = `translateY(${pullDist}px)`;
+            ctx.indicator.style.transform = `translateY(${pullDist}px)`;
             if (pullDist >= threshold * 0.5) {
-                ptrIcon.classList.add('rotate-180');
-                ptrText.textContent = 'Release to refresh...';
+                if (ctx.icon) ctx.icon.classList.add('rotate-180');
+                if (ctx.text) ctx.text.textContent = ctx.mode === 'primer' ? 'Release to refresh (bypass cache)...' : 'Release to refresh...';
             } else {
-                ptrIcon.classList.remove('rotate-180');
-                ptrText.textContent = 'Pull down to refresh...';
+                if (ctx.icon) ctx.icon.classList.remove('rotate-180');
+                if (ctx.text) ctx.text.textContent = ctx.mode === 'primer' ? 'Pull down to refresh primer...' : 'Pull down to refresh...';
             }
         }
     }, { passive: true });
@@ -333,24 +360,34 @@ export function initPullToRefresh() {
         const diff = currentY - startY;
         startY = 0;
         currentY = 0;
+        const ctx = getActivePtrElements();
         const pullDist = diff * 0.5;
+
+        if (!ctx || !ctx.indicator) return;
+
         if (pullDist >= threshold * 0.5 && window.scrollY <= 0) {
-            ptrText.textContent = 'Refreshing...';
-            ptrIcon.className = 'ph ph-arrows-clockwise animate-spin text-base';
+            if (ctx.text) ctx.text.textContent = ctx.mode === 'primer' ? 'Bypassing cache & refreshing...' : 'Refreshing...';
+            if (ctx.icon) ctx.icon.className = 'ph ph-arrows-clockwise animate-spin text-base';
             try {
-                await renderAll();
+                if (ctx.mode === 'primer' && window.currentPrimerTopicId && window.showPrimerPage) {
+                    await window.showPrimerPage(window.currentPrimerTopicId, true);
+                } else {
+                    await renderAll();
+                }
             } finally {
                 setTimeout(() => {
-                    ptrIndicator.classList.add('hidden');
-                    ptrIndicator.style.transform = '';
-                    ptrIcon.className = 'ph ph-arrow-down text-base transition-transform duration-200';
-                    ptrText.textContent = 'Pull down to refresh...';
+                    if (ctx.indicator) {
+                        ctx.indicator.classList.add('hidden');
+                        ctx.indicator.style.transform = '';
+                    }
+                    if (ctx.icon) ctx.icon.className = 'ph ph-arrow-down text-base transition-transform duration-200';
+                    if (ctx.text) ctx.text.textContent = ctx.mode === 'primer' ? 'Pull down to refresh primer...' : 'Pull down to refresh...';
                 }, 400);
             }
         } else {
-            ptrIndicator.classList.add('hidden');
-            ptrIndicator.style.transform = '';
-            ptrIcon.classList.remove('rotate-180');
+            ctx.indicator.classList.add('hidden');
+            ctx.indicator.style.transform = '';
+            if (ctx.icon) ctx.icon.classList.remove('rotate-180');
         }
     }, { passive: true });
 }
@@ -655,35 +692,43 @@ export async function renderQueryCard(q) {
             </div>
         </div>
 
-        <!-- Contradiction Mapping (Divergence) Panel (Phase 2) -->
+        <!-- Contradiction Mapping (Divergence) Accordion (Phase 2 & Mobile) -->
         <div class="divergence-container border-b border-slate-100 bg-slate-50/50 p-4">
-            <div class="flex items-center justify-between gap-3 flex-wrap">
-                <div class="flex items-center gap-2">
-                    <span class="w-6 h-6 rounded-md bg-rose-100 text-rose-700 flex items-center justify-center font-bold text-xs flex-shrink-0">
-                        <i class="ph-bold ph-arrows-split"></i>
-                    </span>
-                    <span class="text-xs font-bold text-slate-800">Contradiction Mapping (Divergence)</span>
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <button type="button" class="divergence-toggle-btn flex items-center gap-2 text-left min-h-[44px] -my-2 px-1.5 rounded-lg hover:bg-slate-200/60 text-slate-800 transition-colors cursor-pointer" aria-expanded="true" aria-controls="divergence-body-${q.id}" title="Toggle Contradiction Mapping Accordion">
+                        <span class="w-6 h-6 rounded-md bg-rose-100 text-rose-700 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                            <i class="ph-bold ph-arrows-split" aria-hidden="true"></i>
+                        </span>
+                        <span class="text-xs font-bold text-slate-800">Contradiction Mapping (Divergence)</span>
+                        <i class="divergence-caret ph-bold ph-caret-down text-sm text-slate-500 transition-transform duration-200"></i>
+                    </button>
                     ${renderHelpButton('divergence')}
-                    <span class="divergence-badge px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200 text-[11px] font-semibold">0 pairs</span>
+                    <span class="divergence-badge px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap flex-shrink-0" aria-label="0 contradictory pairs found">
+                        <i class="ph-bold ph-scales text-[11px]" aria-hidden="true"></i>
+                        <span class="divergence-badge-text">0 pairs</span>
+                    </span>
                 </div>
-                <div class="flex items-center gap-3 text-xs">
-                    <label class="flex items-center gap-1.5 text-slate-600 font-medium">
+                <div class="flex items-center gap-2 text-xs">
+                    <div class="flex items-center gap-1 text-slate-600 font-medium">
                         <span>Min Shared (N):</span>
                         ${renderHelpButton('divergence_min_shared')}
-                        <select class="divergence-n-select border border-slate-200 bg-white rounded px-2 py-0.5 text-xs font-semibold focus:outline-none focus:border-blue-500">
+                        <div class="inline-flex items-center border border-slate-200 bg-white rounded-lg overflow-hidden shadow-2xs" role="group" aria-label="Min Shared Keywords N Stepper">
+                            <button type="button" class="divergence-n-dec min-w-[44px] min-h-[44px] md:min-w-[28px] md:min-h-[28px] flex items-center justify-center text-slate-700 hover:bg-slate-100 disabled:opacity-35 disabled:cursor-not-allowed font-bold transition-colors cursor-pointer border-r border-slate-200" aria-label="Decrease Min Shared Keywords">&minus;</button>
+                            <span class="divergence-n-val px-2.5 py-1 font-bold text-slate-900 font-mono text-xs min-w-[28px] text-center" aria-live="polite">2</span>
+                            <button type="button" class="divergence-n-inc min-w-[44px] min-h-[44px] md:min-w-[28px] md:min-h-[28px] flex items-center justify-center text-slate-700 hover:bg-slate-100 disabled:opacity-35 disabled:cursor-not-allowed font-bold transition-colors cursor-pointer border-l border-slate-200" aria-label="Increase Min Shared Keywords">+</button>
+                        </div>
+                        <select class="divergence-n-select sr-only" aria-label="Min Shared Keywords N">
                             <option value="1">1</option>
                             <option value="2" selected>2 (Default)</option>
                             <option value="3">3</option>
                             <option value="4">4</option>
                             <option value="5">5</option>
                         </select>
-                    </label>
-                    <button class="divergence-toggle-btn p-1 hover:bg-slate-200 text-slate-600 rounded transition-colors" title="Toggle Divergence Panel">
-                        <i class="ph-bold ph-caret-down text-sm"></i>
-                    </button>
+                    </div>
                 </div>
             </div>
-            <div class="divergence-body mt-3 flex flex-col gap-2.5"></div>
+            <div id="divergence-body-${q.id}" class="divergence-body mt-3 flex flex-col gap-2.5"></div>
         </div>
 
         <!-- Desktop Charts View (3 Rows) -->

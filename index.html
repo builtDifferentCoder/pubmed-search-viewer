@@ -64,32 +64,48 @@
                 <p class="text-slate-600 font-medium animate-pulse" id="loading-text">Querying NCBI E-utilities...</p>
             </div>
 
-            <!-- Contradiction Analysis Side-by-Side Modal (Phase 2) -->
-            <div id="divergence-compare-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 flex items-center justify-center p-4">
-                <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-                    <div class="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-4">
-                        <div class="min-w-0">
-                            <div class="flex items-center gap-2">
-                                <span class="w-7 h-7 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center font-bold text-sm">
-                                    <i class="ph-bold ph-arrows-split"></i>
+            <!-- Contradiction Analysis Side-by-Side Modal (Phase 2 & Mobile Swipeable View) -->
+            <div id="divergence-compare-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-0 md:p-4" role="dialog" aria-modal="true" aria-labelledby="divergence-modal-title">
+                <div class="bg-white rounded-none md:rounded-2xl shadow-2xl border-0 md:border md:border-slate-200 w-full h-full md:h-auto md:max-w-5xl md:max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+                    <!-- Sticky Header -->
+                    <div class="flex-shrink-0 border-b border-slate-200 bg-slate-50">
+                        <div class="px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="w-7 h-7 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center font-bold text-sm flex-shrink-0">
+                                    <i class="ph-bold ph-arrows-split" aria-hidden="true"></i>
                                 </span>
-                                <h3 class="text-base font-bold text-slate-900">Contradiction Analysis: Side-by-Side Comparison</h3>
+                                <h3 id="divergence-modal-title" class="text-sm sm:text-base font-bold text-slate-900 truncate">Contradiction Analysis</h3>
                             </div>
-                            <div id="modal-shared-keywords-banner" class="flex items-center gap-1.5 flex-wrap mt-2 text-xs text-slate-600"></div>
+                            <div class="flex items-center gap-2 flex-shrink-0">
+                                <button id="modal-highlight-graph-btn" type="button" class="min-h-[44px] md:min-h-0 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer">
+                                    <i class="ph ph-graph" aria-hidden="true"></i> <span>View in Graph</span>
+                                </button>
+                                <button id="modal-close-btn" type="button" class="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg transition-colors flex items-center justify-center cursor-pointer" title="Close Comparison" aria-label="Close comparison dialog">
+                                    <i class="ph ph-x text-lg" aria-hidden="true"></i>
+                                </button>
+                            </div>
                         </div>
-                        <div class="flex items-center gap-2 flex-shrink-0">
-                            <button id="modal-highlight-graph-btn" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors">
-                                <i class="ph ph-graph"></i> <span>View Path in Graph</span>
+
+                        <!-- Shared Keywords Header -->
+                        <div id="modal-shared-keywords-banner" class="px-4 sm:px-6 pb-3 flex items-center gap-1.5 flex-wrap text-xs text-slate-600"></div>
+
+                        <!-- Sticky A | B Segmented Control (Mobile < 768px only) -->
+                        <div id="modal-ab-segmented" class="flex md:hidden px-4 py-2 gap-2 bg-white border-t border-slate-200/80" role="tablist" aria-label="Switch between Paper A and Paper B">
+                            <button id="modal-seg-a" type="button" role="tab" aria-selected="true" class="flex-1 min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-bold border transition-all flex items-center justify-center gap-1.5 bg-blue-600 text-white border-blue-600 shadow-xs cursor-pointer" data-target="a">
+                                <span>Paper A</span>
+                                <span id="modal-seg-a-tag" class="text-[10px] px-1.5 py-0.5 rounded bg-white/20"></span>
                             </button>
-                            <button id="modal-close-btn" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg transition-colors" title="Close Comparison">
-                                <i class="ph ph-x text-lg"></i>
+                            <button id="modal-seg-b" type="button" role="tab" aria-selected="false" class="flex-1 min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-bold border transition-all flex items-center justify-center gap-1.5 bg-slate-100 text-slate-700 border-slate-200 cursor-pointer" data-target="b">
+                                <span>Paper B</span>
+                                <span id="modal-seg-b-tag" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-700"></span>
                             </button>
                         </div>
                     </div>
 
-                    <div class="flex-1 overflow-y-auto p-6 grid grid-cols-1 md:grid-cols-2 gap-6 bg-slate-50/50 custom-scrollbar">
-                        <div id="modal-paper-a" class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col gap-3"></div>
-                        <div id="modal-paper-b" class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col gap-3"></div>
+                    <!-- Swipeable 2-Page View on Mobile / Real Two Columns on Tablet+ -->
+                    <div id="modal-papers-track" class="flex-1 overflow-x-auto overflow-y-hidden md:overflow-y-auto md:overflow-x-visible flex md:grid md:grid-cols-2 md:gap-6 md:p-6 bg-slate-50/50 snap-x snap-mandatory scroll-smooth no-scrollbar custom-scrollbar">
+                        <div id="modal-paper-a" class="w-full min-w-full md:min-w-0 md:w-auto flex-shrink-0 snap-center snap-always overflow-y-auto md:overflow-y-visible bg-white md:border md:border-slate-200 md:rounded-xl p-5 md:shadow-xs flex flex-col gap-3"></div>
+                        <div id="modal-paper-b" class="w-full min-w-full md:min-w-0 md:w-auto flex-shrink-0 snap-center snap-always overflow-y-auto md:overflow-y-visible bg-white md:border md:border-slate-200 md:rounded-xl p-5 md:shadow-xs flex flex-col gap-3"></div>
                     </div>
                 </div>
             </div>
@@ -191,6 +207,12 @@
 
                     <!-- Hover Tooltip -->
                     <div id="graph-tooltip" class="hidden absolute z-20 pointer-events-none bg-slate-900/95 text-white rounded-lg p-2.5 text-xs shadow-xl backdrop-blur-sm flex flex-col gap-1 min-w-[180px] max-w-xs transition-opacity duration-150 border border-slate-700/60"></div>
+
+                    <!-- Floating "Back to comparison" Chip when launched from Divergence -->
+                    <button id="graph-back-to-comparison-btn" type="button" class="hidden absolute top-3 left-3 z-20 min-h-[44px] px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs rounded-full shadow-lg flex items-center gap-1.5 border border-rose-500 transition-all cursor-pointer" aria-label="Back to comparison view">
+                        <i class="ph-bold ph-arrow-left" aria-hidden="true"></i>
+                        <span>Back to comparison</span>
+                    </button>
 
                     <!-- Web Worker Layout & Clustering Progress Overlay -->
                     <div id="graph-progress-overlay" class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center bg-white/80 backdrop-blur-xs p-6 text-center select-none transition-opacity duration-200">
@@ -337,6 +359,7 @@
                     </div>
                 </div>
                 <div id="primers-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
+                <div id="my-queries-container" class="hidden flex flex-col gap-3"></div>
             </div>
 
             <!-- Dedicated Primer Full Page (Hash Route #/primers/:topicId) -->

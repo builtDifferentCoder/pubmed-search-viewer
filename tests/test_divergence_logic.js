@@ -54,7 +54,7 @@ function getOpposition(tagA, tagB, config = DEFAULT_OPPOSING_CONFIG) {
 function findDivergentPairs(articles, options = {}) {
     const minSharedKeywords = options.minSharedKeywords ?? 2;
     const config = options.opposingConfig || DEFAULT_OPPOSING_CONFIG;
-    const maxPairs = options.maxPairs || 100;
+    const maxPairs = options.maxPairs ?? 10;
 
     if (!articles || articles.length < 2) return [];
 
@@ -239,5 +239,34 @@ console.log('Test 4: Ranking verification');
 // Top ranked should have highest sharedCount, then highest oppositionStrength
 assert.strictEqual(resultsN2[0].sharedCount >= resultsN2[1].sharedCount, true);
 console.log('  ✓ Ranking verification passed');
+
+// Test 5: Cap 10 verification & Negative vs Null-Inconclusive strength
+console.log('Test 5: Pair cap 10 enforcement & opposition rules');
+const negVsNull = getOpposition('Negative', 'Null-Inconclusive');
+assert.strictEqual(negVsNull.isOpposing, true);
+assert.strictEqual(negVsNull.strength, 0.6);
+
+const manyPapers = [];
+for (let i = 0; i < 10; i++) {
+    manyPapers.push({
+        pmid: `200${i}`,
+        title: `Positive study ${i}`,
+        conclusionType: 'Positive',
+        keywordsNorm: ['allulose', 'diet', 'ketosis']
+    });
+}
+for (let j = 0; j < 4; j++) {
+    manyPapers.push({
+        pmid: `300${j}`,
+        title: `Negative study ${j}`,
+        conclusionType: 'Negative',
+        keywordsNorm: ['allulose', 'diet', 'ketosis']
+    });
+}
+const cappedResults = findDivergentPairs(manyPapers, { minSharedKeywords: 2 });
+assert.strictEqual(cappedResults.length, 10, 'Default cap must return at most 10 pairs');
+const uncappedResults = findDivergentPairs(manyPapers, { minSharedKeywords: 2, maxPairs: 50 });
+assert.strictEqual(uncappedResults.length, 40, 'Explicit maxPairs override works (10 * 4 = 40 pairs)');
+console.log('  ✓ Cap 10 enforcement and override passed');
 
 console.log('\nAll Divergence Logic tests passed successfully!');
