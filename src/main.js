@@ -5,6 +5,10 @@ import '@phosphor-icons/web/fill';
 import './style.css';
 import { config } from './config.js';
 import { db } from './db.js';
+import { repository } from './repository.js';
+import * as offline from './offline.js';
+import * as pwa from './pwa.js';
+import * as saved from './saved.js';
 import * as parsers from './parsers.js';
 import * as ncbi from './ncbi.js';
 import * as charts from './charts.js';
@@ -19,6 +23,10 @@ import * as help from './help.js';
 if (typeof window !== 'undefined') {
     window.config = config;
     window.db = db;
+    window.repository = repository;
+    Object.assign(window, offline);
+    Object.assign(window, pwa);
+    Object.assign(window, saved);
     Object.assign(window, parsers);
     Object.assign(window, ncbi);
     Object.assign(window, charts);
@@ -28,6 +36,9 @@ if (typeof window !== 'undefined') {
     Object.assign(window, primers);
     Object.assign(window, ui);
     Object.assign(window, help);
+    window.onStorageQuotaExceeded = (msg) => {
+        ui.showNotification(msg, 'error');
+    };
 }
 
 async function handleRoute() {
@@ -41,6 +52,12 @@ async function handleRoute() {
     } else if (hash === '#/primers') {
         if (primerDetailPage) primerDetailPage.classList.add('hidden');
         ui.switchTab('primers');
+    } else if (hash === '#/graph') {
+        if (primerDetailPage) primerDetailPage.classList.add('hidden');
+        ui.switchTab('graph');
+    } else if (hash === '#/saved') {
+        if (primerDetailPage) primerDetailPage.classList.add('hidden');
+        ui.switchTab('saved');
     } else {
         if (primerDetailPage && !primerDetailPage.classList.contains('hidden')) {
             primerDetailPage.classList.add('hidden');
@@ -57,6 +74,7 @@ function initEventHandlers() {
     const tabResultsBtn = document.getElementById('tab-results-btn');
     const tabGraphBtn = document.getElementById('tab-graph-btn');
     const tabPrimersBtn = document.getElementById('tab-primers-btn');
+    const tabSavedBtn = document.getElementById('tab-saved-btn');
 
     const graphQuerySelect = document.getElementById('graph-query-select');
     const graphCapSlider = document.getElementById('graph-cap-slider');
@@ -79,10 +97,7 @@ function initEventHandlers() {
         clearAllBtn.addEventListener('click', async () => {
             if (!confirm('Delete all stored queries and articles?')) return;
             try {
-                await db.transaction('rw', db.queries, db.articles, async () => {
-                    await db.queries.clear();
-                    await db.articles.clear();
-                });
+                await repository.queries.clearAll();
                 await ui.renderAll();
             } catch (err) {
                 console.error('Clear all error:', err);
@@ -93,13 +108,13 @@ function initEventHandlers() {
 
     if (tabResultsBtn) {
         tabResultsBtn.addEventListener('click', () => {
-            if (window.location.hash.startsWith('#/primers/')) window.location.hash = '';
+            if (window.location.hash.startsWith('#/')) window.location.hash = '';
             ui.switchTab('results');
         });
     }
     if (tabGraphBtn) {
         tabGraphBtn.addEventListener('click', () => {
-            if (window.location.hash.startsWith('#/primers/')) window.location.hash = '';
+            if (window.location.hash.startsWith('#/')) window.location.hash = '';
             ui.switchTab('graph');
         });
     }
@@ -109,20 +124,27 @@ function initEventHandlers() {
             ui.switchTab('primers');
         });
     }
+    if (tabSavedBtn) {
+        tabSavedBtn.addEventListener('click', () => {
+            if (window.location.hash.startsWith('#/')) window.location.hash = '';
+            ui.switchTab('saved');
+        });
+    }
 
     const mobileTabResultsBtn = document.getElementById('mobile-tab-results-btn');
     const mobileTabGraphBtn = document.getElementById('mobile-tab-graph-btn');
     const mobileTabPrimersBtn = document.getElementById('mobile-tab-primers-btn');
+    const mobileTabSavedBtn = document.getElementById('mobile-tab-saved-btn');
 
     if (mobileTabResultsBtn) {
         mobileTabResultsBtn.addEventListener('click', () => {
-            if (window.location.hash.startsWith('#/primers/')) window.location.hash = '';
+            if (window.location.hash.startsWith('#/')) window.location.hash = '';
             ui.switchTab('results');
         });
     }
     if (mobileTabGraphBtn) {
         mobileTabGraphBtn.addEventListener('click', () => {
-            if (window.location.hash.startsWith('#/primers/')) window.location.hash = '';
+            if (window.location.hash.startsWith('#/')) window.location.hash = '';
             ui.switchTab('graph');
         });
     }
@@ -130,6 +152,12 @@ function initEventHandlers() {
         mobileTabPrimersBtn.addEventListener('click', () => {
             if (window.location.hash.startsWith('#/primers/')) window.location.hash = '#/primers';
             ui.switchTab('primers');
+        });
+    }
+    if (mobileTabSavedBtn) {
+        mobileTabSavedBtn.addEventListener('click', () => {
+            if (window.location.hash.startsWith('#/')) window.location.hash = '';
+            ui.switchTab('saved');
         });
     }
 
@@ -216,12 +244,18 @@ function initEventHandlers() {
 // App Initialization
 async function initApp() {
     initEventHandlers();
+    offline.initConnectivityMonitor();
+    pwa.initPWA();
+    saved.initSavedViewHandlers();
     help.initHelpPopovers();
     builder.BooleanQueryBuilder.init();
     primers.renderPrimersGrid();
     ui.initDebugPanel();
     ui.initPullToRefresh();
     ui.initMobileBottomSheetHandlers();
+
+    // Request persistent storage gracefully in background
+    repository.storage.requestPersistence().catch(() => {});
 
     try {
         await ui.renderAll();
@@ -230,8 +264,12 @@ async function initApp() {
             await handleRoute();
         } else {
             const searchInput = document.getElementById('search-input');
-            if ((await db.queries.count()) === 0 && searchInput && searchInput.value.trim()) {
-                await ui.performSearch(searchInput.value.trim());
+            if ((await repository.queries.count()) === 0 && searchInput && searchInput.value.trim()) {
+                if (offline.isOnline()) {
+                    await ui.performSearch(searchInput.value.trim());
+                } else {
+                    offline.syncOfflineUI();
+                }
             }
         }
     } catch (err) {
@@ -249,6 +287,10 @@ if (document.readyState === 'loading') {
 export default {
     config,
     db,
+    repository,
+    offline,
+    pwa,
+    saved,
     parsers,
     ncbi,
     charts,

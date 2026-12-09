@@ -1,5 +1,6 @@
 // NCBI E-utilities Pipeline (esearch, esummary, efetch) with Rate Limiting & Backoff
 import { config } from './config.js';
+import { isOnline, reportNetworkFailure, reportNetworkSuccess } from './offline.js';
 import {
     extractPubYear,
     extractStudyType,
@@ -33,12 +34,21 @@ export function buildNcbiUrl(endpoint, params = {}) {
 }
 
 export async function fetchWithRetry(url, options = {}, retries = 1) {
-    let res = await fetch(url, options);
-    if (res.status === 429 && retries > 0) {
-        await new Promise(r => setTimeout(r, config.PRIMER_RETRY_DELAY_MS));
-        res = await fetch(url, options);
+    if (!isOnline()) {
+        throw new Error('Offline mode: live PubMed search needs internet connectivity.');
     }
-    return res;
+    try {
+        let res = await fetch(url, options);
+        if (res.status === 429 && retries > 0) {
+            await new Promise(r => setTimeout(r, config.PRIMER_RETRY_DELAY_MS));
+            res = await fetch(url, options);
+        }
+        reportNetworkSuccess();
+        return res;
+    } catch (err) {
+        reportNetworkFailure(err);
+        throw new Error(`Needs internet: unable to reach NCBI (${err.message || 'network unavailable'}).`);
+    }
 }
 
 export async function rateLimitedNcbiFetch(url, options = {}) {

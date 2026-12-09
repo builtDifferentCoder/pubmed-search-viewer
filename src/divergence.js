@@ -1,6 +1,6 @@
 // Contradiction / Divergence Mapping Engine (Phase 2 + Mobile Swipeable & Web Worker)
 import { config, DEFAULT_OPPOSING_CONFIG, COLOR_MAPS } from './config.js';
-import { db } from './db.js';
+import { repository } from './repository.js';
 import { esc } from './parsers.js';
 import { renderHelpButton } from './help.js';
 
@@ -385,7 +385,7 @@ export async function renderDivergencePanel(card, queryId, currentN = 2, page = 
     const badgeText = card.querySelector('.divergence-badge-text');
     if (!body) return;
 
-    const articles = await db.articles.where('queryId').equals(queryId).toArray();
+    const articles = await repository.articles.getByQueryId(queryId);
     const cap = config.MAX_DIVERGENCE_PAIRS || 10;
     const pairs = await findDivergentPairsAsync(articles, { minSharedKeywords: currentN, maxPairs: cap });
 

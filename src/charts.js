@@ -1,6 +1,6 @@
 // 8 Biomedical Metric Charts via Chart.js 4.4.1 (vendored npm package)
 import Chart from 'chart.js/auto';
-import { db } from './db.js';
+import { repository } from './repository.js';
 import { config, CONCLUSION_TYPES, SAMPLE_SIZE_BUCKETS, CITE_BUCKETS, STUDY_TYPES, SUBJECT_TYPES, COLOR_MAPS } from './config.js';
 import { esc } from './parsers.js';
 
@@ -110,7 +110,7 @@ function attachLongPressValueTooltip(canvasEl, chart, def) {
 }
 
 export async function buildQueryMetrics(queryId) {
-    const arts = await db.articles.where('queryId').equals(queryId).toArray();
+    const arts = await repository.articles.getByQueryId(queryId);
     const total = arts.length;
     const withConc = arts.filter(a => a.hasConclusion === 1).length;
     const totalCitations = arts.reduce((s, a) => s + (a.citations || 0), 0);
@@ -219,22 +219,7 @@ export async function buildQueryMetrics(queryId) {
 }
 
 export async function fetchSubset(queryId, filter) {
-    let rows;
-    if (!filter || filter.field === 'all') {
-        rows = await db.articles.where('queryId').equals(queryId).toArray();
-    } else if (filter.field === 'citations') {
-        const bucket = CITE_BUCKETS.find(b => b.id === filter.value);
-        rows = await db.articles.where('queryId').equals(queryId)
-            .and(a => bucket ? bucket.test(a.citations || 0) : true).toArray();
-    } else if (filter.field === 'keywordsNorm') {
-        rows = await db.articles.where('keywordsNorm').equals(filter.value)
-            .and(a => a.queryId === queryId).toArray();
-    } else {
-        // Generically filters pubYear, studyType, subjectType, sampleSizeBucket, conclusionType
-        rows = await db.articles.where('queryId').equals(queryId)
-            .and(a => a[filter.field] === filter.value).toArray();
-    }
-    return rows.sort((a, b) => (b.citations || 0) - (a.citations || 0));
+    return await repository.articles.filterByQueryId(queryId, filter);
 }
 
 export function initCardCharts(card, q, chartDefs, onBarClick, onMobileBarClick) {

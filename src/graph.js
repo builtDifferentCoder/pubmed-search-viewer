@@ -2,7 +2,7 @@
 import cytoscape from 'cytoscape';
 import Graph from 'graphology';
 import * as graphologyLibrary from 'graphology-library';
-import { db } from './db.js';
+import { repository } from './repository.js';
 import { config } from './config.js';
 import { esc } from './parsers.js';
 
@@ -612,7 +612,7 @@ export async function renderKeywordsGraph(selectedQueryId) {
     const graphEmptyDesc = document.getElementById('graph-empty-desc');
     const legendBody = document.getElementById('legend-body');
 
-    const queries = await db.queries.orderBy('createdAt').reverse().toArray();
+    const queries = await repository.queries.list();
     if (!queries.length) {
         if (graphEmpty) {
             graphEmptyTitle.textContent = 'No Graph Data';
@@ -631,7 +631,7 @@ export async function renderKeywordsGraph(selectedQueryId) {
         graphQuerySelect.value = String(queryId);
     }
 
-    const articles = await db.articles.where('queryId').equals(queryId).toArray();
+    const articles = await repository.articles.getByQueryId(queryId);
     const isMobileScreen = typeof window !== 'undefined' && window.innerWidth < 768;
     let kwCap = graphCapSlider ? parseInt(graphCapSlider.value, 10) : config.DEFAULT_GRAPH_KEYWORD_CAP;
     if (isMobileScreen && graphCapSlider && !graphCapSlider.dataset.userInteracted) {
@@ -715,9 +715,7 @@ export async function renderKeywordsGraph(selectedQueryId) {
     const cacheKey = `${queryId}_${kwCap}_${filterMinWeight ? 1 : 0}`;
     let cachedLayout = null;
     try {
-        if (db && db.graphLayouts) {
-            cachedLayout = await db.graphLayouts.get(cacheKey);
-        }
+        cachedLayout = await repository.graphLayouts.get(cacheKey);
     } catch (cacheErr) {
         console.warn('Error reading graphLayouts cache:', cacheErr);
     }
@@ -840,16 +838,14 @@ export async function renderKeywordsGraph(selectedQueryId) {
             if (workerResult && workerResult.positions) {
                 workerPositions = workerResult.positions;
                 try {
-                    if (db && db.graphLayouts) {
-                        await db.graphLayouts.put({
-                            id: cacheKey,
-                            queryId,
-                            cap: kwCap,
-                            minWeight: filterMinWeight ? 1 : 0,
-                            positions: workerPositions,
-                            communities: workerResult.communities
-                        });
-                    }
+                    await repository.graphLayouts.put({
+                        id: cacheKey,
+                        queryId,
+                        cap: kwCap,
+                        minWeight: filterMinWeight ? 1 : 0,
+                        positions: workerPositions,
+                        communities: workerResult.communities
+                    });
                 } catch (e) { /* ignore cache write errors */ }
             }
         } catch (wErr) {
@@ -995,11 +991,9 @@ export async function renderKeywordsGraph(selectedQueryId) {
     if (relayoutBtn && !relayoutBtn.dataset.wired) {
         relayoutBtn.dataset.wired = 'true';
         relayoutBtn.addEventListener('click', async () => {
-            if (db && db.graphLayouts) {
-                try {
-                    await db.graphLayouts.delete(cacheKey);
-                } catch (e) { /* ignore */ }
-            }
+            try {
+                await repository.graphLayouts.delete(cacheKey);
+            } catch (e) { /* ignore */ }
             renderKeywordsGraph();
         });
     }

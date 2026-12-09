@@ -1,12 +1,14 @@
 // UI Management, Tab Navigation, Query Cards, Mobile Layout & Bottom Sheet
 import { config, COLOR_MAPS } from './config.js';
-import { db } from './db.js';
+import { repository } from './repository.js';
 import { esc } from './parsers.js';
 import { fetchArticles } from './ncbi.js';
 import { buildQueryMetrics, fetchSubset, initCardCharts, destroyAllCharts, renderAccessibleChartTable } from './charts.js';
 import { renderKeywordsGraph } from './graph.js';
 import { initDivergencePanelForCard } from './divergence.js';
 import { renderPrimersGrid } from './primers.js';
+import { renderSavedView } from './saved.js';
+import { isOnline, showUndoToast, syncOfflineUI } from './offline.js';
 import { renderHelpButton } from './help.js';
 
 export let currentActiveTab = 'results';
@@ -52,13 +54,16 @@ export function switchTab(tabId) {
     const tabResultsBtn = document.getElementById('tab-results-btn');
     const tabGraphBtn = document.getElementById('tab-graph-btn');
     const tabPrimersBtn = document.getElementById('tab-primers-btn');
+    const tabSavedBtn = document.getElementById('tab-saved-btn');
     const mobileResultsBtn = document.getElementById('mobile-tab-results-btn');
     const mobileGraphBtn = document.getElementById('mobile-tab-graph-btn');
     const mobilePrimersBtn = document.getElementById('mobile-tab-primers-btn');
+    const mobileSavedBtn = document.getElementById('mobile-tab-saved-btn');
 
     const tabResultsView = document.getElementById('tab-results-view');
     const tabGraphView = document.getElementById('tab-graph-view');
     const tabPrimersView = document.getElementById('tab-primers-view');
+    const tabSavedView = document.getElementById('tab-saved-view');
     const tabsNavBar = document.getElementById('tabs-nav-bar');
     const primerDetailPage = document.getElementById('primer-detail-page');
     const graphQuerySelect = document.getElementById('graph-query-select');
@@ -66,13 +71,14 @@ export function switchTab(tabId) {
     const TABS = {
         results: { btn: tabResultsBtn, mBtn: mobileResultsBtn, view: tabResultsView },
         graph: { btn: tabGraphBtn, mBtn: mobileGraphBtn, view: tabGraphView },
-        primers: { btn: tabPrimersBtn, mBtn: mobilePrimersBtn, view: tabPrimersView }
+        primers: { btn: tabPrimersBtn, mBtn: mobilePrimersBtn, view: tabPrimersView },
+        saved: { btn: tabSavedBtn, mBtn: mobileSavedBtn, view: tabSavedView }
     };
-    const TAB_ACTIVE_CLASS = 'px-5 py-2.5 font-semibold text-sm border-b-2 border-blue-600 text-blue-600 flex items-center gap-2 transition-colors';
-    const TAB_INACTIVE_CLASS = 'px-5 py-2.5 font-semibold text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 transition-colors';
+    const TAB_ACTIVE_CLASS = 'px-5 py-2.5 font-semibold text-sm border-b-2 border-blue-600 text-blue-600 flex items-center gap-2 transition-colors whitespace-nowrap';
+    const TAB_INACTIVE_CLASS = 'px-5 py-2.5 font-semibold text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 transition-colors whitespace-nowrap';
 
-    const MOBILE_ACTIVE_CLASS = 'flex flex-col items-center justify-center flex-1 py-1 text-blue-600 font-bold transition-colors cursor-pointer';
-    const MOBILE_INACTIVE_CLASS = 'flex flex-col items-center justify-center flex-1 py-1 text-slate-500 hover:text-slate-800 font-medium transition-colors cursor-pointer';
+    const MOBILE_ACTIVE_CLASS = 'mobile-tab-btn flex flex-col items-center justify-center flex-1 py-1 px-2 rounded-lg text-xs font-bold text-blue-600 transition-colors min-h-[48px] cursor-pointer';
+    const MOBILE_INACTIVE_CLASS = 'mobile-tab-btn flex flex-col items-center justify-center flex-1 py-1 px-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors min-h-[48px] cursor-pointer';
 
     if (!TABS[tabId]) tabId = 'results';
     currentActiveTab = tabId;
@@ -104,6 +110,8 @@ export function switchTab(tabId) {
         }
     } else if (tabId === 'primers') {
         renderPrimersGrid();
+    } else if (tabId === 'saved') {
+        renderSavedView();
     }
 }
 
@@ -761,16 +769,19 @@ export async function renderQueryCard(q) {
         closeBtn.addEventListener('click', () => detail.classList.add('hidden'));
     }
 
-    // Wire up Delete buttons (desktop + mobile)
+    // Wire up Delete buttons (desktop + mobile) with Repository Undo support
     card.querySelectorAll('.delete-btn').forEach(btn => {
         btn.addEventListener('click', async () => {
             if (!confirm(`Delete stored query "${q.term}"?`)) return;
             try {
-                await db.transaction('rw', db.queries, db.articles, async () => {
-                    await db.articles.where('queryId').equals(q.id).delete();
-                    await db.queries.delete(q.id);
-                });
+                const snapshot = await repository.queries.deleteWithArticles(q.id);
                 await renderAll();
+                if (snapshot && snapshot.query) {
+                    showUndoToast(`Deleted "${snapshot.query.term}"`, async () => {
+                        await repository.queries.restoreSnapshot(snapshot);
+                        await renderAll();
+                    });
+                }
             } catch (err) {
                 console.error('Delete error:', err);
                 showNotification('Could not delete query: ' + err.message);
@@ -977,7 +988,7 @@ export async function renderAll() {
     if (!container) return;
     container.innerHTML = '';
 
-    const queries = await db.queries.orderBy('createdAt').reverse().toArray();
+    const queries = await repository.queries.list();
     if (resultsMeta) {
         resultsMeta.textContent = queries.length
             ? `${queries.length} stored ${queries.length === 1 ? 'query' : 'queries'}. Click any bar to list the matching articles.`
@@ -1004,6 +1015,7 @@ export async function renderAll() {
         if (currentActiveTab === 'graph') {
             renderKeywordsGraph();
         }
+        syncOfflineUI();
         return;
     }
 
@@ -1015,10 +1027,16 @@ export async function renderAll() {
         const currentVal = parseInt(graphQuerySelect?.value, 10);
         await renderKeywordsGraph(isNaN(currentVal) ? queries[0].id : currentVal);
     }
+    syncOfflineUI();
 }
 
 export async function performSearch(query, options = {}) {
     hideNotification();
+    if (!isOnline()) {
+        hideSkeletonLoaders();
+        showNotification('Offline mode — Needs internet to run live PubMed searches. Switch to Saved or browse existing results.', 'error');
+        return false;
+    }
     showSkeletonLoaders();
     try {
         const { articles, totalCount } = await fetchArticles(query, showLoading);
@@ -1029,18 +1047,7 @@ export async function performSearch(query, options = {}) {
         }
 
         showLoading('Saving to IndexedDB...');
-        let newQueryId;
-        await db.transaction('rw', db.queries, db.articles, async () => {
-            const old = await db.queries.where('term').equals(query).toArray();
-            for (const q of old) {
-                await db.articles.where('queryId').equals(q.id).delete();
-                await db.queries.delete(q.id);
-            }
-            newQueryId = await db.queries.add({
-                term: query, createdAt: Date.now(), totalCount, retrieved: articles.length
-            });
-            await db.articles.bulkAdd(articles.map(a => ({ ...a, queryId: newQueryId })));
-        });
+        const newQueryId = await repository.queries.saveSearchResult(query, totalCount, articles);
 
         await renderAll();
 
@@ -1055,6 +1062,9 @@ export async function performSearch(query, options = {}) {
     } catch (error) {
         console.error('PubMed Search Error:', error);
         hideSkeletonLoaders();
+        if (error?.code === 'QUOTA_EXCEEDED') {
+            await repository.notifications.add({ type: 'error', title: 'Storage Quota Exceeded', message: error.message });
+        }
         showNotification(`An error occurred while fetching data: ${error.message}`);
         return false;
     } finally {
@@ -1078,7 +1088,7 @@ export function toggleDebugPanel(forceOpen) {
                 <div class="flex justify-between"><span class="text-slate-500 font-semibold">Build Time:</span> <span class="text-slate-200 text-[11px]">${esc(config.BUILD_TIME)}</span></div>
                 <div class="flex justify-between"><span class="text-slate-500 font-semibold">NCBI API Key:</span> <span class="${config.NCBI_API_KEY ? 'text-emerald-400' : 'text-amber-400'}">${config.NCBI_API_KEY ? 'Present (110ms gap)' : 'Not set (350ms gap)'}</span></div>
                 <div class="flex justify-between"><span class="text-slate-500 font-semibold">NCBI Tool:</span> <span class="text-slate-200">${esc(config.NCBI_TOOL)}</span></div>
-                <div class="flex justify-between"><span class="text-slate-500 font-semibold">Database:</span> <span class="text-slate-200">Dexie IndexedDB v3</span></div>
+                <div class="flex justify-between"><span class="text-slate-500 font-semibold">Database:</span> <span class="text-slate-200">Dexie IndexedDB v6 (Repository)</span></div>
                 <div class="flex justify-between"><span class="text-slate-500 font-semibold">Bundle:</span> <span class="text-slate-200">Vite Vanilla ES Modules</span></div>
             </div>
             <div class="mt-3 pt-2 border-t border-slate-800 text-[10px] text-slate-500 text-center">

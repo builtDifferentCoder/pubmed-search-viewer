@@ -3,6 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="ResearchMiner">
+    <meta name="description" content="Biomedical discovery, citation analytics, keyword co-occurrence graphs, and contradiction mapping for PubMed — offline capable.">
+    <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <title>PubMed ResearchMiner v0.4</title>
     <link rel="stylesheet" href="/src/style.css">
 </head>
@@ -19,26 +26,41 @@
                 <div class="pl-3 text-slate-400"><i class="ph ph-magnifying-glass text-lg"></i></div>
                 <input type="text" id="search-input" value="allulose diet" placeholder="Search terms..."
                     class="w-full py-2 px-3 bg-transparent outline-none text-slate-700 font-medium placeholder-slate-400" required>
-                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 font-medium transition-colors border-l border-blue-700 flex items-center gap-2">
+                <span id="search-needs-internet-pill" class="needs-internet-badge hidden text-[10px] font-bold px-2 py-0.5 mr-1.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 whitespace-nowrap">Needs internet</span>
+                <button id="search-submit-btn" type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 font-medium transition-colors border-l border-blue-700 flex items-center gap-2">
                     <span>Search &amp; Save</span>
                 </button>
             </form>
         </div>
     </header>
 
+    <!-- Offline Mode Persistent Banner -->
+    <div id="offline-banner" class="hidden bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2 text-xs font-medium" role="status" aria-live="polite">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+                <i class="ph-bold ph-wifi-slash text-amber-700 text-base flex-shrink-0" aria-hidden="true"></i>
+                <span><strong>Offline mode</strong> <span id="offline-banner-reason"></span>&mdash; Browse saved searches, charts, divergence, and graph. Live PubMed queries need internet.</span>
+            </div>
+            <span class="px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-800 font-bold text-[10px] uppercase tracking-wider">Offline</span>
+        </div>
+    </div>
+
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-24 md:pb-8 flex flex-col gap-6">
 
         <!-- Top-level Navigation Tabs -->
         <div id="tabs-nav-bar" class="flex items-center justify-between border-b border-slate-200">
-            <div class="flex items-center gap-2 -mb-px">
-                <button id="tab-results-btn" class="px-5 py-2.5 font-semibold text-sm border-b-2 border-blue-600 text-blue-600 flex items-center gap-2 transition-colors">
+            <div class="flex items-center gap-2 -mb-px overflow-x-auto no-scrollbar">
+                <button id="tab-results-btn" class="px-5 py-2.5 font-semibold text-sm border-b-2 border-blue-600 text-blue-600 flex items-center gap-2 transition-colors whitespace-nowrap">
                     <i class="ph-fill ph-chart-bar text-lg"></i> Search Results
                 </button>
-                <button id="tab-graph-btn" class="px-5 py-2.5 font-semibold text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 transition-colors">
+                <button id="tab-graph-btn" class="px-5 py-2.5 font-semibold text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 transition-colors whitespace-nowrap">
                     <i class="ph-fill ph-graph text-lg"></i> Keywords Graph
                 </button>
-                <button id="tab-primers-btn" class="px-5 py-2.5 font-semibold text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 transition-colors">
+                <button id="tab-primers-btn" class="px-5 py-2.5 font-semibold text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 transition-colors whitespace-nowrap">
                     <i class="ph-fill ph-compass text-lg"></i> Search Primers
+                </button>
+                <button id="tab-saved-btn" class="px-5 py-2.5 font-semibold text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 transition-colors whitespace-nowrap">
+                    <i class="ph-fill ph-floppy-disk text-lg"></i> Saved
                 </button>
             </div>
             <div class="hidden sm:flex items-center gap-2 text-xs text-slate-500 pb-2">
@@ -51,7 +73,7 @@
                     <span>v0.4.0 Build Info</span>
                 </button>
                 <span class="inline-flex items-center gap-1 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-full">
-                    <i class="ph ph-database"></i> IndexedDB v3
+                    <i class="ph ph-database"></i> IndexedDB v6
                 </span>
             </div>
         </div>
@@ -316,10 +338,11 @@
                                         <i class="ph ph-share-network"></i> <span>Share</span>
                                         <span class="text-[9px] uppercase px-1 py-0.2 bg-slate-200 text-slate-600 rounded font-bold">Soon</span>
                                     </button>
-                                    <div class="flex items-center gap-0.5">
+                                    <div class="flex items-center gap-1">
                                         <button id="qb-run-search-btn" class="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg flex items-center gap-1.5 shadow-sm transition-colors" title="Run PubMed search with this query">
                                             <i class="ph ph-magnifying-glass"></i> <span>Run Search</span>
                                         </button>
+                                        <span class="needs-internet-badge hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 whitespace-nowrap">Needs internet</span>
                                         <button type="button" class="help-popover-btn inline-flex items-center justify-center w-11 h-11 -my-3 -mx-2 text-slate-400 hover:text-blue-600 focus:text-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/40 rounded-full transition-colors cursor-pointer flex-shrink-0 align-middle" data-help-id="query_builder_run" aria-label="Help: Run Boolean Search" aria-haspopup="dialog" aria-expanded="false" tabindex="0">
                                             <span class="w-4 h-4 rounded-full border border-current flex items-center justify-center text-[10px] font-serif font-bold italic leading-none pointer-events-none select-none">i</span>
                                         </button>
@@ -360,6 +383,86 @@
                 </div>
                 <div id="primers-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
                 <div id="my-queries-container" class="hidden flex flex-col gap-3"></div>
+            </div>
+
+            <!-- Tab 4: Saved Queries, Storage Hardening & JSON Backup/Restore -->
+            <div id="tab-saved-view" class="hidden flex flex-col gap-6">
+                <div class="flex flex-wrap justify-between items-end gap-3">
+                    <div>
+                        <h2 class="text-lg font-semibold text-slate-800">Saved Queries &amp; Offline Storage</h2>
+                        <p class="text-sm text-slate-500">Manage offline queries, inspect quota usage, clear caches, and export/import JSON backups.</p>
+                    </div>
+                    <span id="saved-queries-count" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-200 text-slate-700">0 queries</span>
+                </div>
+
+                <!-- Storage Hardening & Backup Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Storage Quota & Persistence Card -->
+                    <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm flex flex-col gap-3">
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
+                            <div class="flex items-center gap-2">
+                                <span class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                                    <i class="ph-fill ph-hard-drives text-lg" aria-hidden="true"></i>
+                                </span>
+                                <h3 class="text-sm font-bold text-slate-900">Device Storage</h3>
+                            </div>
+                            <span id="storage-persist-status" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">Checking...</span>
+                        </div>
+                        <div>
+                            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200/70">
+                                <div id="storage-usage-bar" class="h-full bg-blue-600 transition-all duration-300 w-0"></div>
+                            </div>
+                            <p id="storage-usage-text" class="text-xs text-slate-500 mt-1.5 font-mono">Calculating storage estimate...</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                            <button id="request-persist-btn" type="button" class="min-h-[40px] sm:min-h-[34px] px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer">
+                                <i class="ph-bold ph-shield-check" aria-hidden="true"></i> Enable Persistent Storage
+                            </button>
+                            <button id="saved-clear-cache-btn" type="button" class="min-h-[40px] sm:min-h-[34px] px-3 py-1.5 bg-slate-100 hover:bg-amber-50 hover:text-amber-800 hover:border-amber-200 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer">
+                                <i class="ph ph-broom" aria-hidden="true"></i> Clear cache
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- JSON Backup & Restore Card -->
+                    <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm flex flex-col gap-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                                    <i class="ph-fill ph-arrows-left-right text-lg" aria-hidden="true"></i>
+                                </span>
+                                <div>
+                                    <h3 class="text-sm font-bold text-slate-900">Backup &amp; Restore</h3>
+                                    <p class="text-[11px] text-slate-500">Versioned JSON (schema v1) &mdash; SQLite migration compatible</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                            <button id="backup-export-btn" type="button" class="min-h-[40px] sm:min-h-[36px] px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer">
+                                <i class="ph-bold ph-download-simple" aria-hidden="true"></i> Export JSON
+                            </button>
+                            <select id="backup-import-mode" class="min-h-[40px] sm:min-h-[36px] px-2.5 py-1.5 border border-slate-200 bg-slate-50 rounded-lg text-xs font-medium text-slate-700" aria-label="Import merge or overwrite mode">
+                                <option value="merge">Merge (dedupe by term)</option>
+                                <option value="overwrite">Overwrite DB</option>
+                            </select>
+                            <label class="min-h-[40px] sm:min-h-[36px] px-3.5 py-1.5 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors">
+                                <i class="ph-bold ph-upload-simple" aria-hidden="true"></i>
+                                <span>Import JSON</span>
+                                <input id="backup-import-input" type="file" accept=".json,application/json" class="sr-only">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Search / Filter & Saved Queries List -->
+                <div class="flex flex-col gap-3">
+                    <div class="relative">
+                        <i class="ph ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-base" aria-hidden="true"></i>
+                        <input id="saved-filter-input" type="search" placeholder="Filter saved queries by keyword or term..." class="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <p class="text-[11px] text-slate-400 md:hidden">Tip: Swipe left on a saved query row to delete (with Undo).</p>
+                    <div id="saved-queries-list" class="flex flex-col gap-2.5"></div>
+                </div>
             </div>
 
             <!-- Dedicated Primer Full Page (Hash Route #/primers/:topicId) -->
@@ -488,6 +591,10 @@
         <button id="mobile-tab-primers-btn" type="button" class="mobile-tab-btn flex flex-col items-center justify-center flex-1 py-1 px-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors min-h-[48px] cursor-pointer" data-tab="primers">
             <i class="ph-fill ph-compass text-xl mb-0.5"></i>
             <span class="text-[11px] leading-tight">Primers</span>
+        </button>
+        <button id="mobile-tab-saved-btn" type="button" class="mobile-tab-btn flex flex-col items-center justify-center flex-1 py-1 px-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors min-h-[48px] cursor-pointer" data-tab="saved">
+            <i class="ph-fill ph-floppy-disk text-xl mb-0.5"></i>
+            <span class="text-[11px] leading-tight">Saved</span>
         </button>
     </nav>
 

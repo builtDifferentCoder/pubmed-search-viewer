@@ -340,14 +340,14 @@ function getMockResponses() {
     assert.ok((await valMsg.textContent()).includes('Valid PubMed Boolean syntax'), 'Valid state message shown after fixing query');
     assert.strictEqual(await bodyRunBtn.isDisabled(), false, 'Run button enabled once valid');
 
-    // Save to "My queries" (IndexedDB)
+    // Save to "My queries" (IndexedDB savedPrimerQueries via Repository)
     await saveBtn.click();
     await page.waitForTimeout(300);
     const savedCount = await page.evaluate(async (qStr) => {
-        const rec = await window.db.savedQueries.where('q').equals(qStr).first();
+        const rec = await window.repository.savedPrimerQueries.getByQueryString(qStr);
         return rec ? 1 : 0;
     }, customValidQuery);
-    assert.strictEqual(savedCount, 1, 'Edited query saved to IndexedDB savedQueries ("My queries")');
+    assert.strictEqual(savedCount, 1, 'Edited query saved to IndexedDB savedPrimerQueries ("My queries")');
 
     await page.screenshot({ path: path.join(screenshotDir, 'mobile_primer_edit_valid.png') });
 

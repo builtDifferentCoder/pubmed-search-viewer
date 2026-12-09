@@ -107,4 +107,41 @@ Instead of the desktop 3-row $\times$ 8-chart grid, each query card is organized
   - Clicking any chart bar on desktop still opens the familiar inline `.detail` table.
 
 ---
+
+## 4. Installing to Home Screen (PWA) & Airplane Mode Guide (Week 6)
+
+**PubMed ResearchMiner** is a full Progressive Web App (PWA) backed by a Workbox Service Worker and client-side IndexedDB. Once visited once online, it installs cleanly onto mobile home screens and runs offline in Airplane Mode.
+
+### How to Install on Android (Chrome)
+1. Open Chrome on Android and visit the live HTTPS URL (or your local HTTPS/tunnel preview URL).
+2. Wait ~2 seconds for the Service Worker to precache the app shell and icons.
+3. Tap the **3-dot menu (`⋮`)** in the top-right corner of Chrome (or tap Chrome's automatic **"Install app"** bottom prompt).
+4. Select **"Add to Home screen"** $\to$ **"Install"**.
+5. Launch **ResearchMiner** from your Android app drawer/home screen:
+   - Opens in fullscreen **`standalone`** mode without browser chrome.
+   - Long-pressing the app icon reveals quick shortcuts: **Search Results**, **Keywords Graph**, **Search Primers**, and **Saved & Backup**.
+
+### How to Install on iOS (Safari)
+1. Open **Safari** on iPhone or iPad and navigate to the live HTTPS URL.
+   *(Note: Third-party iOS browsers may not show "Add to Home Screen"; always use Safari.)*
+2. Tap the **Share icon** (square with upward arrow) in the Safari toolbar.
+3. Scroll down and tap **"Add to Home Screen"**.
+4. Confirm the name (**"ResearchMiner"**) and tap **"Add"** in the top-right corner.
+5. Open **ResearchMiner** from your iOS home screen:
+   - Displays the ResearchMiner icon (`apple-touch-icon.png`) and launches standalone (`apple-mobile-web-app-capable`).
+
+### Testing Airplane Mode & Offline Storage
+1. While online, run 1 or 2 searches (e.g., `allulose diet`) and visit **Search Results**, **Keywords Graph**, and **Primers**.
+2. Switch your phone to **Airplane Mode** (disable Wi-Fi and cellular data).
+3. Close and reopen the installed home-screen app (or reload the page):
+   - The app shell, charts, icons, Tailwind styles, Cytoscape graph, and Divergence pairs all load instantaneously from the Service Worker & IndexedDB.
+   - An amber **Offline mode** banner appears at the top.
+   - Live NCBI buttons (`Search & Save`, `Re-run`, `Refresh`, `Run Search`) are cleanly disabled with a **`Needs internet`** badge—nothing is silently queued.
+4. Open the **Saved** tab in the bottom navigation bar:
+   - Inspect **Device Storage** quota (`usage / quota`) and tap **Enable Persistent Storage** if not yet granted.
+   - View **per-query byte sizes**, filter saved searches, or **swipe left** on any row to delete (with an 8-second **Undo** toast).
+   - Tap **Clear cache** to free cached Primer/Graph layouts without deleting your stored queries.
+   - Use **Export JSON** / **Import JSON** (with **Merge (dedupe by term)** or **Overwrite DB** confirmation) to back up or migrate your research library cleanly.
+
+---
 *Questions or feedback? All tunable values (breakpoint, carousel peek width, page size, touch threshold) can be adjusted in `src/config.js`.*

@@ -1,9 +1,10 @@
 // Search Primers Multi-Query Orchestration, Hash Routing, Live Validation & Caching
 import { config } from './config.js';
-import { db } from './db.js';
+import { repository } from './repository.js';
 import { esearchPmids, hydrate } from './ncbi.js';
 import { esc, validateBooleanQuery, highlightBooleanSyntax } from './parsers.js';
 import { renderHelpButton } from './help.js';
+import { isOnline, syncOfflineUI } from './offline.js';
 import PRIMER_TOPICS from './primers.json';
 
 export { PRIMER_TOPICS };
@@ -29,27 +30,15 @@ export async function saveToMyQueries(queryStr, topicId = '', label = '') {
     if (!validation.valid) {
         throw new Error(validation.errors[0] || 'Invalid Boolean query');
     }
-    const record = {
+    return await repository.savedPrimerQueries.save({
         topicId: topicId || 'custom',
         title: label || cleanQ.slice(0, 48),
-        q: cleanQ,
-        createdAt: Date.now()
-    };
-    if (db && db.savedQueries) {
-        const existing = await db.savedQueries.where('q').equals(cleanQ).first();
-        if (existing) {
-            await db.savedQueries.update(existing.id, { createdAt: Date.now(), title: record.title, topicId: record.topicId });
-            return existing.id;
-        }
-        return await db.savedQueries.add(record);
-    }
-    return null;
+        q: cleanQ
+    });
 }
 
 export async function deleteSavedQuery(id) {
-    if (db && db.savedQueries) {
-        await db.savedQueries.delete(id);
-    }
+    await repository.savedPrimerQueries.delete(id);
 }
 
 export async function executePrimerQueryString(queryStr, disableButtons = []) {
@@ -84,15 +73,22 @@ export async function executePrimerQueryString(queryStr, disableButtons = []) {
 }
 
 export async function fetchPrimerArticles(topic, bypassCache = false) {
-    if (!bypassCache) {
-        try {
-            const cached = await db.primerRuns.get(topic.id);
-            if (cached && (Date.now() - cached.timestamp) < config.PRIMER_CACHE_TTL_MS) {
-                return { ...cached, isCached: true };
-            }
-        } catch (e) {
-            console.warn('Error reading primer cache:', e);
+    let staleOrFreshCached = null;
+    try {
+        staleOrFreshCached = await repository.primerRuns.get(topic.id);
+    } catch (e) {
+        console.warn('Error reading primer cache:', e);
+    }
+
+    if (!bypassCache && staleOrFreshCached && (Date.now() - staleOrFreshCached.timestamp) < config.PRIMER_CACHE_TTL_MS) {
+        return { ...staleOrFreshCached, isCached: true };
+    }
+
+    if (!isOnline()) {
+        if (!bypassCache && staleOrFreshCached) {
+            return { ...staleOrFreshCached, isCached: true, offlineStale: true };
         }
+        throw new Error('Needs internet: live PubMed primer queries require internet connectivity.');
     }
 
     const pmidMap = new Map();
@@ -160,9 +156,12 @@ export async function fetchPrimerArticles(topic, bypassCache = false) {
     };
 
     try {
-        await db.primerRuns.put(runRecord);
+        await repository.primerRuns.put(runRecord);
     } catch (e) {
         console.warn('Failed to cache primer run:', e);
+        if (e?.code === 'QUOTA_EXCEEDED' && window.showNotification) {
+            window.showNotification(e.message, 'error');
+        }
     }
 
     return { ...runRecord, isCached: false };
@@ -170,13 +169,13 @@ export async function fetchPrimerArticles(topic, bypassCache = false) {
 
 export async function renderMyQueriesSection() {
     const container = document.getElementById('my-queries-container');
-    if (!container || !db || !db.savedQueries) return;
+    if (!container) return;
 
     let saved = [];
     try {
-        saved = await db.savedQueries.orderBy('createdAt').reverse().toArray();
+        saved = await repository.savedPrimerQueries.list();
     } catch (e) {
-        console.warn('Failed to load savedQueries:', e);
+        console.warn('Failed to load savedPrimerQueries:', e);
     }
 
     if (!saved || saved.length === 0) {
@@ -239,6 +238,8 @@ export async function renderMyQueriesSection() {
             }
         });
     });
+
+    syncOfflineUI();
 }
 
 export function renderPrimersGrid() {
@@ -562,6 +563,8 @@ export async function showPrimerPage(topicId, bypassCache = false) {
             }
         });
 
+        syncOfflineUI();
+
         try {
             const run = await fetchPrimerArticles(topic, bypassCache);
             const statsEl = primerDetailPage.querySelector('#primer-header-stats');
@@ -623,6 +626,8 @@ export async function showPrimerPage(topicId, bypassCache = false) {
                     retryBtn.addEventListener('click', () => showPrimerPage(topicId, true));
                 }
             }
+        } finally {
+            syncOfflineUI();
         }
     }
 }

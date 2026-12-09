@@ -26,7 +26,10 @@ const TEST_FILES = [
     'test_help.js',
     'test_mobile_layout.js',
     'test_graph_touch.js',
-    'test_divergence_primers_mobile.js'
+    'test_divergence_primers_mobile.js',
+    'test_db_migration.js',
+    'test_backup_restore.js',
+    'test_pwa_offline.js'
 ];
 
 function checkServerReady(url, timeoutMs = 1000) {
