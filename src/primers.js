@@ -365,7 +365,7 @@ export async function showPrimerPage(topicId, bypassCache = false) {
                                                     <i class="ph-bold ph-caret-down text-sm transition-transform" aria-hidden="true"></i>
                                                 </button>
                                             </div>
-                                            <code class="primer-query-syntax-display block font-mono text-slate-800 bg-white border border-slate-200 px-2.5 py-1.5 rounded-lg text-[11px] leading-relaxed break-words">${highlightBooleanSyntax(q.q)}</code>
+                                            <code class="primer-query-syntax-display block font-mono text-slate-800 bg-white border border-slate-200 px-2.5 py-1.5 rounded-lg text-[11px] leading-relaxed break-words [overflow-wrap:anywhere] max-w-full">${highlightBooleanSyntax(q.q)}</code>
                                         </div>
                                         <div class="flex items-center gap-2 flex-shrink-0 justify-end">
                                             <button type="button" class="primer-query-search-btn min-h-[40px] sm:min-h-[32px] bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 sm:py-1 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-sm flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer" data-topic-id="${esc(topic.id)}" data-query-index="${idx}" title="Run this query in Search Results" aria-label="Run query Q${idx + 1} in Search Results">
@@ -391,7 +391,7 @@ export async function showPrimerPage(topicId, bypassCache = false) {
                                                 <label for="primer-edit-input-${idx}" class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Edit Boolean Query:</label>
                                                 <button type="button" class="primer-row-reset-btn text-[11px] font-semibold text-slate-500 hover:text-blue-600 cursor-pointer" title="Restore original query">Reset default</button>
                                             </div>
-                                            <textarea id="primer-edit-input-${idx}" rows="2" class="primer-query-edit-input w-full font-mono text-xs p-2.5 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900" aria-label="Editable Boolean query for Q${idx + 1}">${esc(q.q)}</textarea>
+                                            <textarea id="primer-edit-input-${idx}" rows="4" class="primer-query-edit-input w-full min-w-0 font-mono text-xs p-2.5 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900 resize-y" aria-label="Editable Boolean query for Q${idx + 1}">${esc(q.q)}</textarea>
                                             <div class="primer-query-validation-msg text-xs flex items-start gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200" role="status" aria-live="polite">
                                                 <i class="ph-fill ph-check-circle text-sm flex-shrink-0 mt-0.5" aria-hidden="true"></i>
                                                 <span>Valid PubMed Boolean syntax</span>

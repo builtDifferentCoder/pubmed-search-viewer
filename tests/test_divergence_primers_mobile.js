@@ -368,6 +368,68 @@ function getMockResponses() {
 
     await page.screenshot({ path: path.join(screenshotDir, 'mobile_primers_my_queries.png') });
 
+    // =========================================================================
+    // PART 4: Muscle Hypertrophy Primer at 360px (Card, Route Refresh, Wrap, Edit, Cache)
+    // =========================================================================
+    console.log('\n--- Part 4: Muscle Hypertrophy Primer Card, #/primers/muscle-hypertrophy & 360px Layout ---');
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.waitForTimeout(200);
+
+    const mhCard = page.locator('#primers-grid > div', { hasText: 'Muscle Hypertrophy' });
+    assert.ok(await mhCard.isVisible(), 'Muscle Hypertrophy primer card visible at 360px');
+    const mhCardText = await mhCard.textContent();
+    assert.ok(mhCardText.includes('4 Queries'), `Expected "4 Queries" badge on Muscle Hypertrophy card, got: ${mhCardText}`);
+
+    await page.screenshot({ path: path.join(screenshotDir, 'mobile_primers_grid_360.png') });
+
+    // Navigate directly via hash route and verify reload/refresh preserves #/primers/muscle-hypertrophy
+    await page.goto(TEST_URL + '#/primers/muscle-hypertrophy', { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#primer-detail-page', { state: 'visible', timeout: 15000 });
+    await page.waitForSelector('#primer-cache-age-badge', { timeout: 10000 });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#primer-detail-page', { state: 'visible', timeout: 15000 });
+    await page.waitForSelector('#primer-cache-age-badge', { timeout: 10000 });
+
+    const mhTitle = await page.locator('#primer-detail-page h2').textContent();
+    assert.strictEqual(mhTitle.trim(), 'Muscle Hypertrophy', 'Refresh on #/primers/muscle-hypertrophy renders detail page');
+
+    // Verify primerRuns cache populated for muscle-hypertrophy
+    const mhCachedRun = await page.evaluate(async () => {
+        return await window.repository.primerRuns.get('muscle-hypertrophy');
+    });
+    assert.ok(mhCachedRun && mhCachedRun.topicId === 'muscle-hypertrophy', 'muscle-hypertrophy run cached in primerRuns');
+
+    // Expand pre-set queries and expand Q2 (contains wildcards & field tags) at 360px
+    await page.click('#primer-detail-page details summary');
+    await page.waitForTimeout(200);
+    const mhQ2Row = page.locator('.primer-query-row[data-query-index="1"]');
+    await mhQ2Row.locator('.primer-query-row-header .primer-row-toggle-btn:visible').first().click();
+    await page.waitForTimeout(250);
+
+    const mhSyntaxBox = await mhQ2Row.locator('.primer-query-syntax-display').boundingBox();
+    const mhEditInput = mhQ2Row.locator('.primer-query-edit-input');
+    const mhEditBox = await mhEditInput.boundingBox();
+    const mhValMsg = await mhQ2Row.locator('.primer-query-validation-msg').textContent();
+    assert.ok(mhValMsg.includes('Valid PubMed Boolean syntax'), `Expected valid syntax for Q2, got: ${mhValMsg}`);
+
+    const overflowCheck = await page.evaluate(() => ({
+        docScrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth
+    }));
+    assert.ok(overflowCheck.docScrollWidth <= overflowCheck.innerWidth, `Expected no horizontal overflow at 360px, got scrollWidth=${overflowCheck.docScrollWidth}, innerWidth=${overflowCheck.innerWidth}`);
+    assert.ok(mhSyntaxBox.width <= 340 && mhEditBox.width <= 340, `Query row widgets must fit inside 360px container (got syntax=${mhSyntaxBox.width}, input=${mhEditBox.width})`);
+
+    // Confirm query row stays editable
+    const origQ2Val = await mhEditInput.inputValue();
+    await mhEditInput.fill(origQ2Val + ' AND "humans"[MeSH]');
+    await page.waitForTimeout(150);
+    assert.ok((await mhQ2Row.locator('.primer-query-validation-msg').textContent()).includes('Valid PubMed Boolean syntax'), 'Edited Muscle Hypertrophy query validates cleanly');
+    await mhQ2Row.locator('.primer-row-reset-btn').click();
+    await page.waitForTimeout(150);
+    assert.strictEqual(await mhEditInput.inputValue(), origQ2Val, 'Reset restores exact verbatim Q2 query');
+
+    await page.screenshot({ path: path.join(screenshotDir, 'mobile_muscle_hypertrophy_360.png'), fullPage: false });
+
     console.log('\nTotal console errors:', consoleErrors.length);
     if (consoleErrors.length > 0) console.error('Console errors:', consoleErrors);
     assert.strictEqual(consoleErrors.length, 0, 'Zero console errors expected');

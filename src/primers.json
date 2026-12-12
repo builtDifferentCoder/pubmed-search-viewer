@@ -52,5 +52,28 @@
         "note": "Restorative, neuroprotective and chronobiological factors in age-related decline"
       }
     ]
+  },
+  {
+    "id": "muscle-hypertrophy",
+    "title": "Muscle Hypertrophy",
+    "description": "Evidence on supplements, adjuvant therapies, training techniques, and mind-body methods for building muscle.",
+    "queries": [
+      {
+        "q": "(\"Dietary Supplements\"[MeSH] OR \"creatine\"[tiab] OR \"beta-hydroxy-beta-methylbutyrate\"[tiab] OR \"HMB\"[tiab] OR \"protein supplementation\"[tiab] OR \"essential amino acids\"[tiab] OR \"leucine\"[tiab] OR \"omega-3\"[tiab] OR \"citrulline\"[tiab]) AND (\"Hypertrophy\"[MeSH] OR \"muscle hypertrophy\"[tiab] OR \"lean body mass\"[tiab] OR \"muscle mass\"[tiab] OR \"cross-sectional area\"[tiab]) AND (\"Resistance Training\"[MeSH] OR \"resistance training\"[tiab]) AND (\"significantly increased\"[tiab] OR \"enhanced\"[tiab] OR \"greater gains\"[tiab] OR \"effective\"[tiab]) AND (\"Randomized Controlled Trial\"[pt] OR \"Meta-Analysis\"[pt] OR \"Systematic Review\"[pt])",
+        "note": "Ergogenic Supplements for Muscle Hypertrophy"
+      },
+      {
+        "q": "(\"Hyperthermia, Induced\"[MeSH] OR \"heat therapy\"[tiab] OR \"sauna\"[tiab] OR \"photobiomodulation\"[tiab] OR \"low-level light therapy\"[tiab] OR \"Electric Stimulation Therapy\"[MeSH] OR \"neuromuscular electrical stimulation\"[tiab] OR \"whole-body vibration\"[tiab] OR \"Blood Flow Restriction Therapy\"[MeSH] OR \"blood flow restriction\"[tiab]) AND (\"muscle hypertrophy\"[tiab] OR \"skeletal muscle\"[tiab] OR \"muscle mass\"[tiab] OR \"muscle thickness\"[tiab] OR \"protein synthesis\"[tiab]) AND (\"enhanc*\"[tiab] OR \"increas*\"[tiab] OR \"promot*\"[tiab] OR \"improv*\"[tiab] OR \"attenuat* atrophy\"[tiab]) AND (\"Clinical Trial\"[pt] OR \"Randomized Controlled Trial\"[pt] OR \"Systematic Review\"[pt] OR \"Meta-Analysis\"[pt])",
+        "note": "Thermal, Frequency and Sports Medicine Adjuvants"
+      },
+      {
+        "q": "(\"Resistance Training\"[MeSH] OR \"resistance training\"[tiab]) AND (\"lengthened partials\"[tiab] OR \"long muscle length\"[tiab] OR \"stretch-mediated\"[tiab] OR \"eccentric overload\"[tiab] OR \"drop set*\"[tiab] OR \"rest-pause\"[tiab] OR \"cluster set*\"[tiab] OR \"training volume\"[tiab] OR \"training frequency\"[tiab] OR \"time under tension\"[tiab]) AND (\"muscle hypertrophy\"[tiab] OR \"muscle thickness\"[tiab] OR \"cross-sectional area\"[tiab] OR \"hypertrophic\"[tiab]) AND (\"superior\"[tiab] OR \"greater\"[tiab] OR \"significantly\"[tiab] OR \"effective\"[tiab] OR \"optimal\"[tiab]) AND (\"Randomized Controlled Trial\"[pt] OR \"Meta-Analysis\"[pt] OR \"Systematic Review\"[pt])",
+        "note": "Advanced Resistance Training Techniques for Hypertrophy"
+      },
+      {
+        "q": "(\"Mind-Body Therapies\"[MeSH] OR \"Meditation\"[MeSH] OR \"mindfulness\"[tiab] OR \"breathwork\"[tiab] OR \"slow breathing\"[tiab] OR \"progressive muscle relaxation\"[tiab] OR \"heart rate variability biofeedback\"[tiab] OR \"guided imagery\"[tiab]) AND (\"Hydrocortisone\"[MeSH] OR \"cortisol\"[tiab]) AND (\"mood\"[tiab] OR \"positive affect\"[tiab] OR \"motivation\"[tiab] OR \"stress resilience\"[tiab] OR \"well-being\"[tiab]) AND (\"reduced\"[tiab] OR \"decreased\"[tiab] OR \"lowered\"[tiab] OR \"improved\"[tiab] OR \"enhanced\"[tiab]) AND (\"Randomized Controlled Trial\"[pt] OR \"Meta-Analysis\"[pt] OR \"Systematic Review\"[pt])",
+        "note": "Mind-Body Techniques for Cortisol, Mood & Motivation"
+      }
+    ]
   }
 ]

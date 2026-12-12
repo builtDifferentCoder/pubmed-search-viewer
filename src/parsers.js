@@ -340,6 +340,14 @@ export function highlightBooleanSyntax(query) {
     let html = '';
     let i = 0;
 
+    // Highlight wildcards (*) and PubMed field tags ([MeSH], [tiab], [pt], ...) without breaking HTML escaping.
+    const styleWordParts = (text) => {
+        const escaped = esc(text);
+        return escaped
+            .replace(/(\[[A-Za-z0-9_ -]+\])/g, '<span class="text-indigo-700 bg-indigo-50 px-0.5 rounded font-semibold">$1</span>')
+            .replace(/\*/g, '<span class="text-amber-700 font-extrabold">*</span>');
+    };
+
     while (i < str.length) {
         const ch = str[i];
         if (ch === '"') {
@@ -347,7 +355,8 @@ export function highlightBooleanSyntax(query) {
             while (end < str.length && str[end] !== '"') end++;
             if (end < str.length) end++;
             const quoted = str.slice(i, end);
-            html += `<span class="text-emerald-700 bg-emerald-50/70 px-0.5 rounded font-medium">${esc(quoted)}</span>`;
+            const highlightedQuoted = esc(quoted).replace(/\*/g, '<span class="text-amber-700 font-extrabold">*</span>');
+            html += `<span class="text-emerald-700 bg-emerald-50/70 px-0.5 rounded font-medium">${highlightedQuoted}</span>`;
             i = end;
         } else if (ch === '(' || ch === ')') {
             html += `<span class="text-cyan-700 font-extrabold">${esc(ch)}</span>`;
@@ -368,7 +377,7 @@ export function highlightBooleanSyntax(query) {
             } else if (word === 'NOT') {
                 html += `<span class="inline-block whitespace-nowrap text-rose-700 bg-rose-50 px-1 rounded font-bold">NOT</span>`;
             } else {
-                html += esc(word);
+                html += styleWordParts(word);
             }
             i = end;
         }

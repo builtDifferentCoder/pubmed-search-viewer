@@ -69,7 +69,31 @@ export async function esearchPmids(query, retmax = config.MAX_RESULTS, useRateLi
     if (config.NCBI_EMAIL) esearchUrl += `&email=${encodeURIComponent(config.NCBI_EMAIL)}`;
 
     const reqFetch = useRateLimit ? rateLimitedNcbiFetch : fetchWithRetry;
-    const searchRes = await reqFetch(esearchUrl);
+    let searchRes;
+
+    // Switch long queries (~700-900+ chars encoded well past 1000 URL chars) to POST to avoid GET URL length limits.
+    if (esearchUrl.length > 1000) {
+        const bodyParams = new URLSearchParams({
+            db: 'pubmed',
+            term: query,
+            reldate: String(config.DAYS_BACK),
+            datetype: 'pdat',
+            retmax: String(retmax),
+            retmode: 'json'
+        });
+        if (config.NCBI_API_KEY) bodyParams.set('api_key', config.NCBI_API_KEY);
+        if (config.NCBI_TOOL) bodyParams.set('tool', config.NCBI_TOOL);
+        if (config.NCBI_EMAIL) bodyParams.set('email', config.NCBI_EMAIL);
+
+        searchRes = await reqFetch(`${config.API_BASE}esearch.fcgi`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: bodyParams.toString()
+        });
+    } else {
+        searchRes = await reqFetch(esearchUrl);
+    }
+
     if (!searchRes.ok) throw new Error(`Failed to connect to NCBI Esearch API (Status: ${searchRes.status}).`);
     const searchData = await searchRes.json();
     const pmids = searchData.esearchresult?.idlist || [];

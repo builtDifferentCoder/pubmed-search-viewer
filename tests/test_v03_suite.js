@@ -492,7 +492,7 @@ async function runTestSuite() {
     await page.waitForTimeout(300);
     const topicCardsCount = await page.locator('#primers-grid > div').count();
     console.log(`Primer topic cards rendered: ${topicCardsCount}`);
-    if (topicCardsCount !== 2) throw new Error(`Expected 2 topic cards, found ${topicCardsCount}`);
+    if (topicCardsCount !== 3) throw new Error(`Expected 3 topic cards, found ${topicCardsCount}`);
 
     // 3.2 Navigate to Men's Health primer page (#/primers/mens-health)
     requestTimestamps.length = 0; // reset to measure primer network requests

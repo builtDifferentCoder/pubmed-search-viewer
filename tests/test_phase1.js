@@ -156,7 +156,7 @@ async function runPhase1Tests() {
 
     console.log('\n--- Test 1.2: Card Grid Rendering ---');
     const cardsCount = await page.locator('#primers-grid > div').count();
-    console.log(`Primer topic cards rendered: ${cardsCount} (expected 2)`);
+    console.log(`Primer topic cards rendered: ${cardsCount} (expected 3)`);
 
     console.log('\n--- Test 1.3: Navigation to Primer Full Page & Route Handling ---');
     requestTimestamps.length = 0; // Reset timestamps to monitor rate limiting
